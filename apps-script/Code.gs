@@ -45,15 +45,20 @@ function getData() {
   return { kids, asis };
 }
 
-// "loma de la cruz " -> "Loma De La Cruz", para que el mismo barrio se escriba siempre igual.
-function barrio_(s) {
-  return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase()
-    .replace(/(^|\s)\S/g, c => c.toUpperCase()).replace(/ (De|La|Las|El|Los|Del)(?= )/g, m => m.toLowerCase());
+// El barrio no se pide: se saca de la dirección. Si no se reconoce queda "Sin barrio"
+// y se puede corregir a mano en la columna Barrio de la hoja.
+const BARRIOS_ = [['loma', 'Loma de la Cruz'], ['mayo', 'Primero de Mayo'], ['calixto', 'Calixto'],
+  ['libertad', 'La Libertad'], ['agosto', 'Siete de Agosto'], ['gardin', 'Gardín'], ['jardin', 'Jardín'],
+  ['gaitana', 'La Gaitana'], ['timanco', 'Timanco'], ['margarita', 'Las Margaritas'], ['villa marcela', 'Villa Marcela']];
+function barrioDe_(dir) {
+  const t = norm_(dir).replace(/,/g, 'n');
+  for (const [k, v] of BARRIOS_) if (t.includes(k)) return v;
+  return 'Sin barrio';
 }
 
 function addKid(k) {
   const nombre = String(k.nombre || '').trim().replace(/\s+/g, ' ');
-  if (!nombre || !k.edad || !k.genero || !k.acudiente || !k.telefono || !k.direccion || !k.barrio) throw new Error('Faltan datos.');
+  if (!nombre || !k.edad || !k.genero || !k.acudiente || !k.telefono || !k.direccion) throw new Error('Faltan datos.');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -62,7 +67,7 @@ function addKid(k) {
     if (ya) throw new Error(nombre + ' ya está registrado.');
     const fila = siguienteFila_(sh);
     sh.getRange(fila, 1, 1, 8).setValues([[nombre, Number(k.edad), k.genero, String(k.acudiente).trim(),
-      String(k.telefono).trim(), String(k.direccion).trim(), barrio_(k.barrio), new Date()]]);
+      String(k.telefono).trim(), String(k.direccion).trim(), barrioDe_(k.direccion), new Date()]]);
     sh.getRange(fila, 5).setNumberFormat('@');
     return nombre;
   } finally { lock.releaseLock(); }

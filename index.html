@@ -66,8 +66,9 @@ input:focus-visible,button:focus-visible,select:focus-visible{outline:2px solid 
 .bar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;color:var(--mute);font-size:14px}
 .empty{color:var(--mute);text-align:center;padding:24px;border:1px dashed var(--line);border-radius:14px}
 .perday{display:grid;gap:10px}
-.perday div{display:grid;grid-template-columns:70px minmax(0,1fr) 40px;align-items:center;gap:10px;font-size:14px}
+.perday div{display:grid;grid-template-columns:110px minmax(0,1fr) 40px;align-items:center;gap:10px;font-size:14px}
 .perday b{font-weight:700;color:var(--gold)}
+.perday.top div{grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) 30px}
 .perday i{display:block;height:10px;border-radius:6px;background:rgba(96,150,255,.15);overflow:hidden}
 .perday i s{display:block;height:100%;background:linear-gradient(90deg,var(--blue),var(--cyan));text-decoration:none}
 .scroll{overflow-x:auto;margin-top:18px;border:1px solid var(--line);border-radius:14px}
@@ -123,9 +124,6 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:36px}
 <input type="tel" id="tel" inputmode="tel" autocomplete="off" required>
 <label for="dir">Dirección <em>*</em></label>
 <input type="text" id="dir" autocomplete="off" required>
-<label for="barrio">Barrio <em>*</em></label>
-<input type="text" id="barrio" list="barrios" autocomplete="off" required placeholder="Ej: Loma de la Cruz">
-<datalist id="barrios"></datalist>
 <button class="go" id="send" type="submit">REGISTRAR</button>
 <div class="msg" id="fmsg" role="status"></div>
 </form>
@@ -148,9 +146,17 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:36px}
 <div class="card"><h3>Asistencia por día</h3><div class="perday" id="perday"></div></div>
 <div class="card"><h3>Niños y niñas</h3><div class="perday" id="gen"></div></div>
 </div>
+<div class="two" style="margin-top:14px">
+<div class="card"><h3>Por edad</h3><div class="perday" id="edades"></div></div>
+<div class="card"><h3>Los más constantes</h3><div class="perday top" id="top"></div></div>
+</div>
+<div class="card" style="margin-top:14px">
+<h3 style="margin:0 0 12px">Asistencia por día, niños y niñas</h3>
+<div class="scroll" style="margin-top:0"><table id="genDia"></table></div>
+</div>
 <div class="card" style="margin-top:14px">
 <h3 style="margin:0 0 4px">Por barrio</h3>
-<p style="color:var(--mute);font-size:14px;margin:0 0 12px">Niños registrados y asistencias sumadas de los 9 días.</p>
+<p style="color:var(--mute);font-size:14px;margin:0 0 12px">Sale de la dirección. Niños registrados y asistencias sumadas de los 9 días.</p>
 <div class="scroll" style="margin-top:0"><table id="barTbl"></table></div>
 </div>
 <div class="card" style="margin-top:14px">
@@ -168,6 +174,9 @@ const $=i=>document.getElementById(i);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=s=>String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const DATES=[16,17,18,19,20,21,22,23,24];
+// El barrio se saca de la dirección escrita; si no se reconoce queda "Sin barrio".
+const BARRIOS=[['loma','Loma de la Cruz'],['mayo','Primero de Mayo'],['calixto','Calixto'],['libertad','La Libertad'],['agosto','Siete de Agosto'],['gardin','Gardín'],['jardin','Jardín'],['gaitana','La Gaitana'],['timanco','Timanco'],['margarita','Las Margaritas'],['villa marcela','Villa Marcela']];
+const barrioDe=d=>{const t=norm(d).replace(/,/g,'n');for(const[k,v]of BARRIOS)if(t.includes(k))return v;return 'Sin barrio'};
 let kids=[], asis=[], day=1, marks=new Set(), busy=false;
 const now=new Date();
 if(now.getMonth()===11&&now.getDate()>=16&&now.getDate()<=24)day=now.getDate()-15;
@@ -207,7 +216,14 @@ function render(){
   const bl=[...bm.values()].sort((x,y)=>y.n-x.n||x.b.localeCompare(y.b));
   const bmx=Math.max(1,...bl.map(o=>o.n));
   $('barTbl').innerHTML='<tr><th>Barrio</th><th style="width:40%"></th><th>Niños</th><th>Asistencias</th></tr>'+(bl.length?bl.map(o=>`<tr><td>${esc(o.b)}</td><td><div class="perday" style="display:block"><i><s style="width:${o.n/bmx*100}%"></s></i></div></td><td><b>${o.n}</b></td><td>${o.a}</td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--mute)">Sin datos</td></tr>');
-  $('barrios').innerHTML=bl.filter(o=>o.b!=='Sin barrio').map(o=>`<option value="${esc(o.b)}">`).join('');
+  const R=[['0 a 3 años',0,3],['4 a 6 años',4,6],['7 a 9 años',7,9],['10 a 12 años',10,12],['13 años o más',13,99]];
+  const er=R.map(([l,a,b])=>{const ks=kids.filter(k=>+k.e>=a&&+k.e<=b);return{l,n:ks.length,a:ks.reduce((t,k)=>t+sets.filter(s=>s.has(norm(k.n))).length,0)}});
+  const emx=Math.max(1,...er.map(o=>o.n));
+  $('edades').innerHTML=er.map(o=>`<div><b>${o.l}</b><i><s style="width:${o.n/emx*100}%"></s></i><span>${o.n}</span></div>`).join('');
+  const gd=DATES.map((_,i)=>{let o=0,a=0;kids.forEach(k=>{if(sets[i].has(norm(k.n)))norm(k.g)==='nina'?a++:o++});return[o,a]});
+  $('genDia').innerHTML='<tr><th>Día</th><th>Niños</th><th>Niñas</th><th>Total</th></tr>'+gd.map(([o,a],i)=>`<tr><td>Día ${i+1} · ${DATES[i]} dic</td><td>${o}</td><td>${a}</td><td><b>${o+a}</b></td></tr>`).join('');
+  const top=kids.map(k=>({n:k.n,c:sets.filter(s=>s.has(norm(k.n))).length})).filter(o=>o.c>0).sort((x,y)=>y.c-x.c||x.n.localeCompare(y.n)).slice(0,10);
+  $('top').innerHTML=top.length?top.map(o=>`<div><b style="color:var(--ink);font-weight:600">${esc(o.n)}</b><i><s style="width:${o.c/9*100}%"></s></i><span>${o.c}</span></div>`).join(''):'<p style="color:var(--mute);margin:0">Aún no hay asistencias</p>';
   $('grid').innerHTML='<tr><th>Niño o niña</th>'+DATES.map((_,i)=>`<th>D${i+1}</th>`).join('')+'<th>Total</th></tr>'+
     (kids.length?kids.map(k=>{const c=sets.map(s=>s.has(norm(k.n)));return `<tr><td>${esc(k.n)}</td>${c.map(x=>x?'<td class="y">✔</td>':'<td></td>').join('')}<td><b>${c.filter(Boolean).length}</b></td></tr>`}).join(''):'<tr><td colspan="11" style="text-align:center;color:var(--mute)">Aún no hay niños registrados</td></tr>');
 }
@@ -230,7 +246,7 @@ $('buscar').addEventListener('input',renderKids);
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();const m=$('fmsg');
   const k={nombre:$('nombre').value,edad:$('edad').value,genero:document.querySelector('input[name=genero]:checked')?.value,
-    acudiente:$('acud').value,telefono:$('tel').value,direccion:$('dir').value,barrio:$('barrio').value};
+    acudiente:$('acud').value,telefono:$('tel').value,direccion:$('dir').value,barrio:barrioDe($('dir').value)};
   $('send').disabled=true;m.textContent='Guardando…';m.className='msg';
   try{const n=await run('addKid',k);$('f').reset();m.textContent='✔ '+n+' quedó registrado.';m.className='msg ok';load();$('nombre').focus()}
   catch(err){m.textContent=errMsg(err);m.className='msg bad'}
