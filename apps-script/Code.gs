@@ -31,8 +31,7 @@ function norm_(s) {
 }
 
 function siguienteFila_(sh) {
-  const n = sh.getRange('A:A').getValues().filter(r => String(r[0]).trim() !== '').length;
-  return Math.max(2, n + 1);
+  return Math.max(2, sh.getLastRow() + 1);
 }
 
 // Solo devuelve nombre, edad y género: los teléfonos y direcciones no salen de la hoja.
