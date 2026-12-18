@@ -164,7 +164,7 @@ if(now.getMonth()===11&&now.getDate()>=16&&now.getDate()<=24)day=now.getDate()-1
 
 function conn(txt,cls){const c=$('conn');c.textContent=txt;c.className='status'+(cls?' '+cls:'')}
 // Enlace de la aplicación web de Google Apps Script (Implementar → Administrar implementaciones).
-const API='https://script.google.com/macros/s/AKfycbyd1GoNfbAPDUcSgpJW-ePsmXU0Jr4AR2E1WH8yHIf1NJM0Qy8a8iZFBGTgz1a_2tIKYg/exec';
+const API='https://script.google.com/macros/s/AKfycbyk51Q5wgSc1JokfiEO79geznvskYCKfATVSUeY9La6jGH6WsxyZocvxKP_FAYvE80uQA/exec';
 async function api(body){
   const r=await fetch(API,body?{method:'POST',body:JSON.stringify(body)}:{});
   const j=await r.json();
