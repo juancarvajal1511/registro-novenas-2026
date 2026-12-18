@@ -42,7 +42,7 @@ function getData() {
   const asis = hoja_('Asistencia').getDataRange().getValues().slice(1)
     .filter(r => String(r[2]).trim())
     .map(r => ({ d: Number(r[1]), n: String(r[2]).trim(), s: r[3] }));
-  return { kids, asis };
+  return { kids, asis, dirs: porDireccion_(asis) };
 }
 
 // El barrio no se pide: se saca de la dirección. Si no se reconoce queda "Sin barrio"
@@ -54,6 +54,25 @@ function barrioDe_(dir) {
   const t = norm_(dir).replace(/,/g, 'n');
   for (const [k, v] of BARRIOS_) if (t.includes(k)) return v;
   return 'Sin barrio';
+}
+
+// Junta las direcciones escritas casi igual ("Cra 20#10a61" y "Carrera 20 # 10a-61")
+// y devuelve cuántos niños y asistencias hay en cada una, sin nombres.
+function claveDir_(d) {
+  return String(d || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/^(carreras?|crra|crr|cra|kra|kr)/, 'cra').replace(/^(calle|cale|cal|cll|cl)/, 'cl')
+    .replace(/[^a-z0-9]/g, '');
+}
+function porDireccion_(asis) {
+  const dias = {};
+  asis.forEach(x => { if (norm_(x.s) === 'si') { const k = norm_(x.n); (dias[k] = dias[k] || new Set()).add(x.d); } });
+  const m = {};
+  hoja_('Niños').getDataRange().getValues().slice(1).filter(r => String(r[0]).trim()).forEach(r => {
+    const k = claveDir_(r[5]) || 'sin';
+    const o = m[k] = m[k] || { d: String(r[5] || '').trim() || 'Sin dirección', n: 0, a: 0 };
+    o.n++; o.a += (dias[norm_(r[0])] || new Set()).size;
+  });
+  return Object.keys(m).map(k => m[k]);
 }
 
 function addKid(k) {
