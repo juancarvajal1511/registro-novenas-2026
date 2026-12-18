@@ -34,20 +34,26 @@ function siguienteFila_(sh) {
   return Math.max(2, sh.getLastRow() + 1);
 }
 
-// Solo devuelve nombre, edad y género: los teléfonos y direcciones no salen de la hoja.
+// Solo devuelve nombre, edad, género y barrio: los teléfonos y direcciones no salen de la hoja.
 function getData() {
   const kids = hoja_('Niños').getDataRange().getValues().slice(1)
     .filter(r => String(r[0]).trim())
-    .map(r => ({ n: String(r[0]).trim(), e: r[1], g: r[2] }));
+    .map(r => ({ n: String(r[0]).trim(), e: r[1], g: r[2], b: String(r[6] || '').trim() }));
   const asis = hoja_('Asistencia').getDataRange().getValues().slice(1)
     .filter(r => String(r[2]).trim())
     .map(r => ({ d: Number(r[1]), n: String(r[2]).trim(), s: r[3] }));
   return { kids, asis };
 }
 
+// "loma de la cruz " -> "Loma De La Cruz", para que el mismo barrio se escriba siempre igual.
+function barrio_(s) {
+  return String(s || '').trim().replace(/\s+/g, ' ').toLowerCase()
+    .replace(/(^|\s)\S/g, c => c.toUpperCase()).replace(/ (De|La|Las|El|Los|Del)(?= )/g, m => m.toLowerCase());
+}
+
 function addKid(k) {
   const nombre = String(k.nombre || '').trim().replace(/\s+/g, ' ');
-  if (!nombre || !k.edad || !k.genero || !k.acudiente || !k.telefono || !k.direccion) throw new Error('Faltan datos.');
+  if (!nombre || !k.edad || !k.genero || !k.acudiente || !k.telefono || !k.direccion || !k.barrio) throw new Error('Faltan datos.');
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
@@ -55,8 +61,8 @@ function addKid(k) {
     const ya = sh.getRange('A:A').getValues().some(r => norm_(r[0]) === norm_(nombre));
     if (ya) throw new Error(nombre + ' ya está registrado.');
     const fila = siguienteFila_(sh);
-    sh.getRange(fila, 1, 1, 7).setValues([[nombre, Number(k.edad), k.genero, String(k.acudiente).trim(),
-      String(k.telefono).trim(), String(k.direccion).trim(), new Date()]]);
+    sh.getRange(fila, 1, 1, 8).setValues([[nombre, Number(k.edad), k.genero, String(k.acudiente).trim(),
+      String(k.telefono).trim(), String(k.direccion).trim(), barrio_(k.barrio), new Date()]]);
     sh.getRange(fila, 5).setNumberFormat('@');
     return nombre;
   } finally { lock.releaseLock(); }

@@ -75,6 +75,7 @@ table{border-collapse:collapse;width:100%;font-size:14px}
 th,td{padding:10px 8px;text-align:center;border-bottom:1px solid rgba(96,150,255,.12);white-space:nowrap}
 th{background:rgba(20,45,120,.6);font-weight:700}
 td:first-child,th:first-child{text-align:left;position:sticky;left:0;background:#0a1844}
+#barTbl td:first-child{white-space:normal}
 td.y{color:var(--ok);font-weight:800}
 .links{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;margin-top:22px}
 .links a{color:#fff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 20px;border-radius:999px;border:1px solid rgba(110,160,255,.55);background:rgba(20,45,120,.5);min-height:44px;display:inline-flex;align-items:center}
@@ -122,6 +123,9 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:36px}
 <input type="tel" id="tel" inputmode="tel" autocomplete="off" required>
 <label for="dir">Dirección <em>*</em></label>
 <input type="text" id="dir" autocomplete="off" required>
+<label for="barrio">Barrio <em>*</em></label>
+<input type="text" id="barrio" list="barrios" autocomplete="off" required placeholder="Ej: Loma de la Cruz">
+<datalist id="barrios"></datalist>
 <button class="go" id="send" type="submit">REGISTRAR</button>
 <div class="msg" id="fmsg" role="status"></div>
 </form>
@@ -143,6 +147,11 @@ footer{text-align:center;color:var(--mute);font-size:13px;margin-top:36px}
 <div class="two">
 <div class="card"><h3>Asistencia por día</h3><div class="perday" id="perday"></div></div>
 <div class="card"><h3>Niños y niñas</h3><div class="perday" id="gen"></div></div>
+</div>
+<div class="card" style="margin-top:14px">
+<h3 style="margin:0 0 4px">Por barrio</h3>
+<p style="color:var(--mute);font-size:14px;margin:0 0 12px">Niños registrados y asistencias sumadas de los 9 días.</p>
+<div class="scroll" style="margin-top:0"><table id="barTbl"></table></div>
 </div>
 <div class="card" style="margin-top:14px">
 <h3 style="margin:0">Asistencia de cada niño</h3>
@@ -193,6 +202,12 @@ function render(){
   const nn=kids.filter(k=>norm(k.g)==='nino').length, na=kids.filter(k=>norm(k.g)==='nina').length;
   $('gen').innerHTML=[['Niños',nn],['Niñas',na]].map(([l,n])=>`<div><b>${l}</b><i><s style="width:${n/mx*100}%"></s></i><span>${n}</span></div>`).join('')+`<p style="color:var(--mute);font-size:14px;margin:12px 0 0">Edad promedio: ${kids.length?(kids.reduce((a,k)=>a+(+k.e||0),0)/kids.length).toFixed(1)+' años':'-'}</p>`;
   const sets=DATES.map((_,i)=>present(i+1));
+  const bm=new Map();
+  kids.forEach(k=>{const b=String(k.b||'').trim()||'Sin barrio';const key=norm(b);const o=bm.get(key)||{b,n:0,a:0};o.n++;o.a+=sets.filter(s=>s.has(norm(k.n))).length;bm.set(key,o)});
+  const bl=[...bm.values()].sort((x,y)=>y.n-x.n||x.b.localeCompare(y.b));
+  const bmx=Math.max(1,...bl.map(o=>o.n));
+  $('barTbl').innerHTML='<tr><th>Barrio</th><th style="width:40%"></th><th>Niños</th><th>Asistencias</th></tr>'+(bl.length?bl.map(o=>`<tr><td>${esc(o.b)}</td><td><div class="perday" style="display:block"><i><s style="width:${o.n/bmx*100}%"></s></i></div></td><td><b>${o.n}</b></td><td>${o.a}</td></tr>`).join(''):'<tr><td colspan="4" style="text-align:center;color:var(--mute)">Sin datos</td></tr>');
+  $('barrios').innerHTML=bl.filter(o=>o.b!=='Sin barrio').map(o=>`<option value="${esc(o.b)}">`).join('');
   $('grid').innerHTML='<tr><th>Niño o niña</th>'+DATES.map((_,i)=>`<th>D${i+1}</th>`).join('')+'<th>Total</th></tr>'+
     (kids.length?kids.map(k=>{const c=sets.map(s=>s.has(norm(k.n)));return `<tr><td>${esc(k.n)}</td>${c.map(x=>x?'<td class="y">✔</td>':'<td></td>').join('')}<td><b>${c.filter(Boolean).length}</b></td></tr>`}).join(''):'<tr><td colspan="11" style="text-align:center;color:var(--mute)">Aún no hay niños registrados</td></tr>');
 }
@@ -215,7 +230,7 @@ $('buscar').addEventListener('input',renderKids);
 $('f').addEventListener('submit',async e=>{
   e.preventDefault();const m=$('fmsg');
   const k={nombre:$('nombre').value,edad:$('edad').value,genero:document.querySelector('input[name=genero]:checked')?.value,
-    acudiente:$('acud').value,telefono:$('tel').value,direccion:$('dir').value};
+    acudiente:$('acud').value,telefono:$('tel').value,direccion:$('dir').value,barrio:$('barrio').value};
   $('send').disabled=true;m.textContent='Guardando…';m.className='msg';
   try{const n=await run('addKid',k);$('f').reset();m.textContent='✔ '+n+' quedó registrado.';m.className='msg ok';load();$('nombre').focus()}
   catch(err){m.textContent=errMsg(err);m.className='msg bad'}
