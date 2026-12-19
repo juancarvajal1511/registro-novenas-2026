@@ -85,9 +85,12 @@ function addKid(k) {
     const ya = sh.getRange('A:A').getValues().some(r => norm_(r[0]) === norm_(nombre));
     if (ya) throw new Error(nombre + ' ya está registrado.');
     const fila = siguienteFila_(sh);
-    sh.getRange(fila, 1, 1, 8).setValues([[nombre, Number(k.edad), k.genero, String(k.acudiente).trim(),
+    // Edad: entero en años, o "0.10" (10 meses) tal como se escribió para menores de un año.
+    const edad = /^\d+$/.test(String(k.edad).trim()) ? Number(k.edad) : String(k.edad).trim().replace(',', '.');
+    sh.getRange(fila, 1, 1, 8).setValues([[nombre, edad, k.genero, String(k.acudiente).trim(),
       String(k.telefono).trim(), String(k.direccion).trim(), barrioDe_(k.direccion), new Date()]]);
     sh.getRange(fila, 5).setNumberFormat('@');
+    if (typeof edad === 'string') sh.getRange(fila, 2).setNumberFormat('@').setValue(edad);
     return nombre;
   } finally { lock.releaseLock(); }
 }
