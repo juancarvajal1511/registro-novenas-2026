@@ -1,6 +1,8 @@
 // Novena 2026: servicio que recibe los datos del formulario publicado en GitHub Pages
 // y los guarda en la hoja "Registro Novena 2026".
 const SHEET_ID = '1h0TkBE2m3nXGNuZJveh5OjQqF7SQoJI2a5ygTNkf01Y';
+// Clave para corregir edades desde la página. Cámbiala por una que solo sepas tú.
+const CLAVE_EDICION = '2026';
 
 function json_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
@@ -17,6 +19,7 @@ function doPost(e) {
   try {
     const b = JSON.parse(e.postData.contents || '{}');
     if (b.action === 'addKid') return json_({ ok: true, result: addKid(b.kid || {}) });
+    if (b.action === 'updateEdad') return json_({ ok: true, result: updateEdad(b.nombre, b.edad, b.clave) });
     if (b.action === 'addAsistencia') return json_({ ok: true, result: addAsistencia(b.dia, b.nombres) });
     return json_({ ok: false, error: 'Acción no válida.' });
   } catch (err) { return json_({ ok: false, error: String(err.message || err) }); }
@@ -111,5 +114,28 @@ function addAsistencia(dia, nombres) {
     const fila = siguienteFila_(sh);
     sh.getRange(fila, 1, nuevos.length, 4).setValues(nuevos.map(n => [fecha, dia, n, 'Sí']));
     return nuevos.length;
+  } finally { lock.releaseLock(); }
+}
+
+function edadValor_(e) {
+  const t = String(e || '').trim().replace(',', '.');
+  if (!/^\d{1,2}(\.\d{1,2})?$/.test(t)) throw new Error('Edad no válida.');
+  return t;
+}
+
+function updateEdad(nombre, edad, clave) {
+  if (String(clave || '') !== CLAVE_EDICION) throw new Error('Clave incorrecta.');
+  const t = edadValor_(edad);
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try {
+    const sh = hoja_('Niños');
+    const nombres = sh.getRange('A:A').getValues();
+    const i = nombres.findIndex((r, j) => j > 0 && norm_(r[0]) === norm_(nombre));
+    if (i < 0) throw new Error('No encontré a ' + nombre + '.');
+    const celda = sh.getRange(i + 1, 2);
+    if (/^\d+$/.test(t)) celda.setNumberFormat('0').setValue(Number(t));
+    else celda.setNumberFormat('@').setValue(t);
+    return String(nombres[i][0]).trim();
   } finally { lock.releaseLock(); }
 }
